@@ -24,6 +24,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT = path.resolve(__dirname, '..');
 const OUTPUT_PATH = path.join(ROOT, 'data', 'gtfs-lines.json');
+const ANDROID_ASSET_PATH = path.join(ROOT, 'android-native', 'app', 'src', 'main', 'assets', 'gtfs-lines.json');
 const ENV_PATH = path.join(ROOT, '.env');
 
 function loadEnv() {
@@ -339,6 +340,12 @@ async function main() {
   fs.writeFileSync(OUTPUT_PATH, JSON.stringify(result), 'utf8');
   const mb = (fs.statSync(OUTPUT_PATH).size / 1024 / 1024).toFixed(1);
   console.log(`✅ Importadas ${result.length} líneas oficiales en ${OUTPUT_PATH} (${mb} MB)`);
+
+  // La app Android lee el mismo archivo desde sus assets: lo copiamos para que
+  // la web y el APK nunca queden con datos distintos.
+  fs.mkdirSync(path.dirname(ANDROID_ASSET_PATH), { recursive: true });
+  fs.copyFileSync(OUTPUT_PATH, ANDROID_ASSET_PATH);
+  console.log(`   copiado también a ${ANDROID_ASSET_PATH} (assets del APK)`);
 
   if (cleanupTemp && workDir) {
     fs.rmSync(path.dirname(workDir), { recursive: true, force: true });

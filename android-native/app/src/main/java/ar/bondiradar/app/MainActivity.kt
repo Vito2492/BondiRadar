@@ -69,6 +69,16 @@ fun BondiRadarNativeApp() {
     var clientSecret by remember { mutableStateOf(prefs.getString("gcba_secret", BuildConfig.GCBA_CLIENT_SECRET) ?: "") }
     var showApiDialog by remember { mutableStateOf(false) }
 
+    // Catálogo: arranca con las líneas base y se reemplaza por el GTFS oficial
+    // (assets/gtfs-lines.json, ~1050 ramales) apenas termina de cargar.
+    var allLines by remember { mutableStateOf(BondiCatalog.lines) }
+    var lineCatalogLoading by remember { mutableStateOf(true) }
+    LaunchedEffect(Unit) {
+        val gtfs = BondiGtfs.load(context)
+        if (gtfs.isNotEmpty()) allLines = gtfs
+        lineCatalogLoading = false
+    }
+
     var lineQuery by remember { mutableStateOf("") }
     var destQuery by remember { mutableStateOf("") }
     var destSuggestions by remember { mutableStateOf<List<PlaceResult>>(emptyList()) }
@@ -129,13 +139,13 @@ fun BondiRadarNativeApp() {
         }
     }
 
-    val lineMatches = remember(lineQuery) {
+    val lineMatches = remember(lineQuery, allLines) {
         if (lineQuery.isBlank()) emptyList()
-        else BondiCatalog.lines.filter {
+        else allLines.filter {
             it.number.contains(lineQuery, ignoreCase = true) ||
                 it.name.contains(lineQuery, ignoreCase = true) ||
                 it.corridor.contains(lineQuery, ignoreCase = true)
-        }
+        }.sortedBy { it.number.length }.take(25)
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -235,7 +245,17 @@ fun BondiRadarNativeApp() {
                     onValueChange = { lineQuery = it },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
-                    placeholder = { Text("¿Qué colectivo tomás? Ej: 152, 60, 39...") }
+                    placeholder = {
+                        Text(
+                            if (lineCatalogLoading) "Cargando recorridos oficiales..."
+                            else "¿Qué colectivo tomás? Ej: 152, 60, 39..."
+                        )
+                    },
+                    supportingText = {
+                        if (!lineCatalogLoading) {
+                            Text("${allLines.size} ramales oficiales de CABA y AMBA", fontSize = 11.sp)
+                        }
+                    }
                 )
 
                 if (lineMatches.isNotEmpty() && selectedLine?.number != lineQuery) {
@@ -303,7 +323,8 @@ fun BondiRadarNativeApp() {
                         FilterChip(
                             selected = selectedLine?.number == fav,
                             onClick = {
-                                BondiCatalog.lines.find { it.number == fav }?.let {
+                                (allLines.find { it.number == fav }
+                                    ?: allLines.firstOrNull { it.number.startsWith(fav) })?.let {
                                     selectedLine = it
                                     lineQuery = it.number
                                     activeDir = null
