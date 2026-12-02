@@ -1,0 +1,9 @@
+.env
+node_modules/
+android/
+android-native/.gradle/
+android-native/.idea/
+android-native/local.properties
+android-native/app/build/
+android-native/build/
+*.apk

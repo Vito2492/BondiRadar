@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>BondiRadar — Colectivos CABA y AMBA</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Mapa a pantalla completa -->
+    <div id="map" class="map-canvas" aria-label="Mapa de recorridos y colectivos"></div>
+
+    <!-- Panel superior flotante (Buscador + Favoritos + Destino) -->
+    <header class="top-panel">
+      <div class="brand-row">
+        <div class="brand">
+          <span class="brand-dot" aria-hidden="true"></span>
+          <h1>BondiRadar</h1>
+          <span id="mode-badge" class="mode-badge mode-demo" title="Estado de conexión con API Transporte GCBA">Modo Demo</span>
+        </div>
+        <div class="header-actions">
+          <button id="btn-locate" class="icon-btn" type="button" title="Centrar en mi ubicación">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/><circle cx="12" cy="12" r="7"/></svg>
+          </button>
+          <button id="btn-api-config" class="icon-btn" type="button" title="Configurar API Transporte GCBA">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Buscador de línea -->
+      <div class="search-stack">
+        <div class="input-wrap">
+          <span class="input-icon" aria-hidden="true">🚌</span>
+          <input
+            id="line-search"
+            type="search"
+            inputmode="search"
+            autocomplete="off"
+            placeholder="¿Qué colectivo tomás? Ej: 152, 60, 39, 132..."
+            aria-label="Buscar línea de colectivo"
+          />
+          <button id="btn-clear-line" class="clear-btn hidden" type="button" aria-label="Limpiar línea">✕</button>
+          <div id="line-results" class="dropdown hidden" role="listbox"></div>
+        </div>
+
+        <!-- Buscador de destino (opcional, antes o después de elegir el colectivo) -->
+        <div class="input-wrap">
+          <span class="input-icon" aria-hidden="true">📍</span>
+          <input
+            id="dest-search"
+            type="search"
+            autocomplete="off"
+            placeholder="¿A dónde vas? (opcional: ej. Plaza Italia, Cabildo y Juramento)"
+            aria-label="Dirección de destino"
+          />
+          <button id="btn-clear-dest" class="clear-btn hidden" type="button" aria-label="Limpiar destino">✕</button>
+          <div id="dest-results" class="dropdown hidden" role="listbox"></div>
+        </div>
+      </div>
+
+      <!-- Chips de Favoritos -->
+      <div class="favorites-bar">
+        <span class="fav-label">Favoritos:</span>
+        <div id="favorites-list" class="fav-chips"></div>
+      </div>
+    </header>
+
+    <!-- Tarjeta inferior con información de la ruta activa (Bottom Sheet Android) -->
+    <section id="trip-card" class="trip-card hidden" aria-live="polite">
+      <button id="btn-sheet-toggle" class="sheet-handle-btn" type="button" aria-label="Expandir o contraer panel">
+        <span class="sheet-handle-bar"></span>
+      </button>
+      <div class="trip-header">
+        <div class="trip-title-group">
+          <span id="card-line-badge" class="line-pill">152</span>
+          <div>
+            <h2 id="card-line-name" class="trip-title">La Boca ↔ Olivos</h2>
+            <p id="card-line-ramal" class="trip-subtitle">Ramal A</p>
+          </div>
+        </div>
+        <button id="btn-fav-toggle" class="fav-star-btn" type="button" title="Guardar en favoritos">☆</button>
+      </div>
+
+      <!-- Leyenda Ida (Verde) / Vuelta (Roja) con flechas -->
+      <div class="direction-legend">
+        <button id="pill-ida" class="dir-pill dir-ida" type="button">
+          <span class="dir-dot dot-ida"></span>
+          <span class="dir-text"><strong>Ida →</strong> <span id="ida-dest-label">Olivos</span></span>
+        </button>
+        <button id="pill-vuelta" class="dir-pill dir-vuelta" type="button">
+          <span class="dir-dot dot-vuelta"></span>
+          <span class="dir-text"><strong>Vuelta →</strong> <span id="vuelta-dest-label">La Boca</span></span>
+        </button>
+      </div>
+
+      <!-- Estado respecto a la parada y sentido recomendado -->
+      <div id="stop-status-box" class="stop-status-box">
+        <div id="stop-status-badge" class="stop-status-badge">
+          Elegí un destino o tocá Ida / Vuelta para ver tu parada más cercana
+        </div>
+        <p id="stop-status-detail" class="stop-status-detail"></p>
+      </div>
+
+      <!-- Acciones principales pedidas por el usuario -->
+      <div class="trip-actions">
+        <button id="btn-toggle-buses" class="primary-btn" type="button">
+          🚌 Mostrar colectivos en la ruta
+        </button>
+        <button id="btn-toggle-other-route" class="secondary-btn hidden" type="button">
+          Ocultar ruta que no te corresponde
+        </button>
+      </div>
+
+      <!-- Lista compacta de próximos colectivos cuando están visibles -->
+      <div id="incoming-buses" class="incoming-buses hidden"></div>
+
+      <!-- Barra de ayuda rápida para probar ubicación desde PC -->
+      <div class="helper-row">
+        <span class="helper-hint">💡 Podés tocar el mapa para mover tu ubicación</span>
+        <button id="btn-snap-stop" class="link-btn hidden" type="button">Simular que estoy en la parada</button>
+      </div>
+    </section>
+  </div>
+
+  <!-- Modal nativo para configurar credenciales API Transporte GCBA -->
+  <dialog id="api-dialog" class="api-dialog">
+    <form id="api-form" method="dialog" class="api-dialog-body">
+      <div class="dialog-header">
+        <h3>Conectar API Transporte GCBA</h3>
+        <button id="btn-close-dialog" type="button" class="icon-btn" aria-label="Cerrar">✕</button>
+      </div>
+      <p class="dialog-desc">
+        Cuando tengas tus credenciales de <strong>API Transporte GCBA</strong>, pegalas acá para cambiar automáticamente de <em>Modo Demo</em> a <strong>GPS En Vivo</strong>.
+      </p>
+      <div class="dialog-links">
+        <a href="https://buenosaires.gob.ar/jefatura-de-gabinete/movilidad/movilidad/api-transporte" target="_blank" rel="noopener">Portal oficial GCBA ↗</a>
+        <a href="https://apitransporte.buenosaires.gob.ar/console/" target="_blank" rel="noopener">Consola API ↗</a>
+      </div>
+
+      <label class="field-label">
+        <span>Client ID</span>
+        <input id="input-client-id" type="text" placeholder="Ej: a1b2c3d4..." autocomplete="off" />
+      </label>
+
+      <label class="field-label">
+        <span>Client Secret</span>
+        <input id="input-client-secret" type="password" placeholder="Ej: 9f8e7d6c..." autocomplete="off" />
+      </label>
+
+      <div id="api-feedback" class="api-feedback hidden"></div>
+
+      <div class="dialog-actions">
+        <button id="btn-save-api" type="submit" class="primary-btn">Guardar y probar conexión</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>
